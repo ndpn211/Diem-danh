@@ -1,0 +1,6 @@
+{
+  "name": "Điểm Danh Tân Phú",
+  "description": "Ứng dụng điểm danh offline-first cho Phòng Nhóm Tân Phú với 7 buổi nhóm hàng tuần, chọn nhiều người hàng loạt, quản lý thành viên và thống kê.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,388 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Điểm Danh Tân Phú)
+// ===============================================================
+// Collection: workspaces (doc: tan_phu)
+//   - name: string (1..100)
+//   - adminEmail: string (immutable primary admin lowercase email)
+//   - authorizedEmails: list<string> (1..10 lowercase verified leader emails)
+//   - seeded: bool
+//   - nextMemberNumber: int (1..1000000)
+//   - updatedBy: string (1..254)
+//   - createdAt: timestamp (immutable, <= request.time)
+//   - updatedAt: timestamp (<= request.time)
+//
+// Collection: members (doc: m_<memberNumber>)
+//   - memberNumber: int (immutable, 1..1000000)
+//   - lastName, firstName, searchNameNoAccent, gender, category, note, baptismDate, occupation: string
+//   - newMember: bool
+//   - groupNumber: int (0..999)
+//   - birthYear: int (1900..2100)
+//   - authorizedEmails: list<string> (1..10)
+//   - updatedBy: string
+//   - createdAt, updatedAt: timestamp
+//
+// Collection: attendance (doc: a_<memberNumber>_<year>_<month>_<weekOfMonth>)
+//   - memberNumber, year, month, weekOfMonth: int (immutable)
+//   - weekStartDate, weekEndDate: string
+//   - cauNguyen, diRaPAm, ncss, ndTGia, toNho, banChua, ntTri: bool
+//   - authorizedEmails: list<string> (1..10)
+//   - updatedBy: string
+//   - createdAt, updatedAt: timestamp
+//
+// Collection: goals (doc: default | YYYY-MM | year_YYYY)
+//   - scopeKey: string (immutable)
+//   - totalMembers, cauNguyen, diRaPAm, ndTGia, toNho, banChua, ntTri, ncss, regularMembers, baptisms: int (0..100000)
+//   - authorizedEmails: list<string> (1..10)
+//   - updatedBy: string
+//   - createdAt, updatedAt: timestamp
+//
+// Collection: actions (doc: c_<memberNumber>_<weekStartIso>)
+//   - memberNumber: int (immutable)
+//   - weekStartIso: string (immutable)
+//   - reason, method, assignee, completedAt: string
+//   - done, manual: bool
+//   - authorizedEmails: list<string> (1..10)
+//   - updatedBy: string
+//   - createdAt, updatedAt: timestamp
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------
+    // Helper Functions
+    // ---------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0
+        && request.auth.token.email_verified == true;
+    }
+
+    function authEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() && authEmail() == 'ndpn211@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidAuthorizedEmails(listVal) {
+      return listVal is list
+        && listVal.size() >= 1
+        && listVal.size() <= 10;
+    }
+
+    function isAuthorizedDoc(docData) {
+      return isSignedIn()
+        && authEmail() in docData.authorizedEmails;
+    }
+
+    function workspacePath() {
+      return /databases/$(database)/documents/workspaces/tan_phu;
+    }
+
+    function workspaceExists() {
+      return exists(workspacePath());
+    }
+
+    function workspaceData() {
+      return get(workspacePath()).data;
+    }
+
+    function isWorkspaceAdmin() {
+      return isSignedIn() && (
+        isBootstrapAdmin() ||
+        (workspaceExists() && workspaceData().adminEmail == authEmail())
+      );
+    }
+
+    function isWorkspaceLeader() {
+      return isSignedIn()
+        && workspaceExists()
+        && authEmail() in workspaceData().authorizedEmails;
+    }
+
+    function isValidTimestampCreate(data) {
+      return data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidTimestampUpdate(newData, oldData) {
+      return newData.createdAt == oldData.createdAt
+        && newData.updatedAt is timestamp
+        && newData.updatedAt <= request.time;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasOnly([
+          'name', 'adminEmail', 'authorizedEmails', 'seeded',
+          'nextMemberNumber', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'name', 'adminEmail', 'authorizedEmails', 'seeded',
+          'nextMemberNumber', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 254
+        && isValidAuthorizedEmails(data.authorizedEmails)
+        && data.adminEmail in data.authorizedEmails
+        && data.seeded is bool
+        && data.nextMemberNumber is int && data.nextMemberNumber >= 1 && data.nextMemberNumber <= 1000000
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 254;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasOnly([
+          'memberNumber', 'lastName', 'firstName', 'searchNameNoAccent', 'newMember',
+          'groupNumber', 'birthYear', 'gender', 'category', 'note', 'baptismDate',
+          'occupation', 'authorizedEmails', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'memberNumber', 'lastName', 'firstName', 'searchNameNoAccent', 'newMember',
+          'groupNumber', 'birthYear', 'gender', 'category', 'note', 'baptismDate',
+          'occupation', 'authorizedEmails', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.memberNumber is int && data.memberNumber >= 1 && data.memberNumber <= 1000000
+        && data.lastName is string && data.lastName.size() <= 80
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 60
+        && data.searchNameNoAccent is string && data.searchNameNoAccent.size() <= 160
+        && data.newMember is bool
+        && data.groupNumber is int && data.groupNumber >= 0 && data.groupNumber <= 999
+        && data.birthYear is int && data.birthYear >= 1900 && data.birthYear <= 2100
+        && data.gender is string && data.gender in ['Nam', 'Nữ']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 30
+        && data.note is string && data.note.size() <= 500
+        && data.baptismDate is string && data.baptismDate.size() <= 30
+        && data.occupation is string && data.occupation.size() <= 100
+        && isValidAuthorizedEmails(data.authorizedEmails)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 254;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasOnly([
+          'memberNumber', 'year', 'month', 'weekOfMonth', 'weekStartDate', 'weekEndDate',
+          'cauNguyen', 'diRaPAm', 'ncss', 'ndTGia', 'toNho', 'banChua', 'ntTri',
+          'authorizedEmails', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'memberNumber', 'year', 'month', 'weekOfMonth', 'weekStartDate', 'weekEndDate',
+          'cauNguyen', 'diRaPAm', 'ncss', 'ndTGia', 'toNho', 'banChua', 'ntTri',
+          'authorizedEmails', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.memberNumber is int && data.memberNumber >= 1 && data.memberNumber <= 1000000
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.weekOfMonth is int && data.weekOfMonth >= 1 && data.weekOfMonth <= 6
+        && data.weekStartDate is string && data.weekStartDate.size() <= 20
+        && data.weekEndDate is string && data.weekEndDate.size() <= 20
+        && data.cauNguyen is bool
+        && data.diRaPAm is bool
+        && data.ncss is bool
+        && data.ndTGia is bool
+        && data.toNho is bool
+        && data.banChua is bool
+        && data.ntTri is bool
+        && isValidAuthorizedEmails(data.authorizedEmails)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 254;
+    }
+
+    function isValidGoalCount(v) {
+      return v is int && v >= 0 && v <= 100000;
+    }
+
+    function isValidGoal(data) {
+      return data.keys().hasOnly([
+          'scopeKey', 'totalMembers', 'cauNguyen', 'diRaPAm', 'ndTGia', 'toNho',
+          'banChua', 'ntTri', 'ncss', 'regularMembers', 'baptisms',
+          'authorizedEmails', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'scopeKey', 'totalMembers', 'cauNguyen', 'diRaPAm', 'ndTGia', 'toNho',
+          'banChua', 'ntTri', 'ncss', 'regularMembers', 'baptisms',
+          'authorizedEmails', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.scopeKey is string && data.scopeKey.size() >= 1 && data.scopeKey.size() <= 32
+        && isValidGoalCount(data.totalMembers)
+        && isValidGoalCount(data.cauNguyen)
+        && isValidGoalCount(data.diRaPAm)
+        && isValidGoalCount(data.ndTGia)
+        && isValidGoalCount(data.toNho)
+        && isValidGoalCount(data.banChua)
+        && isValidGoalCount(data.ntTri)
+        && isValidGoalCount(data.ncss)
+        && isValidGoalCount(data.regularMembers)
+        && isValidGoalCount(data.baptisms)
+        && isValidAuthorizedEmails(data.authorizedEmails)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 254;
+    }
+
+    function isValidCareAction(data) {
+      return data.keys().hasOnly([
+          'memberNumber', 'weekStartIso', 'reason', 'method', 'assignee',
+          'done', 'completedAt', 'manual', 'authorizedEmails', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'memberNumber', 'weekStartIso', 'reason', 'method', 'assignee',
+          'done', 'completedAt', 'manual', 'authorizedEmails', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.memberNumber is int && data.memberNumber >= 1 && data.memberNumber <= 1000000
+        && data.weekStartIso is string && data.weekStartIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.reason is string && data.reason.size() <= 300
+        && data.method is string && data.method.size() <= 200
+        && data.assignee is string && data.assignee.size() <= 120
+        && data.done is bool
+        && data.completedAt is string && data.completedAt.size() <= 40
+        && data.manual is bool
+        && isValidAuthorizedEmails(data.authorizedEmails)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 254;
+    }
+
+    function canLeaderWriteEmails(newEmails, oldEmails) {
+      return isWorkspaceAdmin()
+        ? (newEmails == workspaceData().authorizedEmails)
+        : (newEmails == oldEmails);
+    }
+
+    // ---------------------------------------------------------------
+    // Collection: workspaces (doc: tan_phu)
+    // ---------------------------------------------------------------
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && (
+        isBootstrapAdmin() ||
+        (resource != null && authEmail() in resource.data.authorizedEmails)
+      );
+      allow list: if false;
+      allow create: if workspaceId == 'tan_phu'
+        && isBootstrapAdmin()
+        && isValidWorkspace(request.resource.data)
+        && request.resource.data.adminEmail == authEmail()
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampCreate(request.resource.data);
+      allow update: if workspaceId == 'tan_phu'
+        && isSignedIn()
+        && isValidWorkspace(request.resource.data)
+        && request.resource.data.adminEmail == resource.data.adminEmail
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampUpdate(request.resource.data, resource.data)
+        && (
+          (authEmail() == resource.data.adminEmail) ||
+          (
+            authEmail() in resource.data.authorizedEmails
+            && request.resource.data.authorizedEmails == resource.data.authorizedEmails
+            && request.resource.data.name == resource.data.name
+          )
+        );
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // Collection: members
+    // ---------------------------------------------------------------
+    match /members/{memberDocId} {
+      allow get: if isAuthorizedDoc(resource.data);
+      allow list: if isAuthorizedDoc(resource.data);
+      allow create: if isValidId(memberDocId)
+        && isWorkspaceLeader()
+        && isValidMember(request.resource.data)
+        && request.resource.data.authorizedEmails == workspaceData().authorizedEmails
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampCreate(request.resource.data);
+      allow update: if isWorkspaceLeader()
+        && isAuthorizedDoc(resource.data)
+        && isValidMember(request.resource.data)
+        && request.resource.data.memberNumber == resource.data.memberNumber
+        && canLeaderWriteEmails(request.resource.data.authorizedEmails, resource.data.authorizedEmails)
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampUpdate(request.resource.data, resource.data);
+      allow delete: if isWorkspaceLeader() && isAuthorizedDoc(resource.data);
+    }
+
+    // ---------------------------------------------------------------
+    // Collection: attendance
+    // ---------------------------------------------------------------
+    match /attendance/{attendanceDocId} {
+      allow get: if isAuthorizedDoc(resource.data);
+      allow list: if isAuthorizedDoc(resource.data);
+      allow create: if isValidId(attendanceDocId)
+        && isWorkspaceLeader()
+        && isValidAttendance(request.resource.data)
+        && request.resource.data.authorizedEmails == workspaceData().authorizedEmails
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampCreate(request.resource.data);
+      allow update: if isWorkspaceLeader()
+        && isAuthorizedDoc(resource.data)
+        && isValidAttendance(request.resource.data)
+        && request.resource.data.memberNumber == resource.data.memberNumber
+        && request.resource.data.year == resource.data.year
+        && request.resource.data.month == resource.data.month
+        && request.resource.data.weekOfMonth == resource.data.weekOfMonth
+        && canLeaderWriteEmails(request.resource.data.authorizedEmails, resource.data.authorizedEmails)
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampUpdate(request.resource.data, resource.data);
+      allow delete: if isWorkspaceLeader() && isAuthorizedDoc(resource.data);
+    }
+
+    // ---------------------------------------------------------------
+    // Collection: goals
+    // ---------------------------------------------------------------
+    match /goals/{goalDocId} {
+      allow get: if isAuthorizedDoc(resource.data);
+      allow list: if isAuthorizedDoc(resource.data);
+      allow create: if isValidId(goalDocId)
+        && isWorkspaceLeader()
+        && isValidGoal(request.resource.data)
+        && request.resource.data.authorizedEmails == workspaceData().authorizedEmails
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampCreate(request.resource.data);
+      allow update: if isWorkspaceLeader()
+        && isAuthorizedDoc(resource.data)
+        && isValidGoal(request.resource.data)
+        && request.resource.data.scopeKey == resource.data.scopeKey
+        && canLeaderWriteEmails(request.resource.data.authorizedEmails, resource.data.authorizedEmails)
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampUpdate(request.resource.data, resource.data);
+      allow delete: if isWorkspaceLeader() && isAuthorizedDoc(resource.data);
+    }
+
+    // ---------------------------------------------------------------
+    // Collection: actions
+    // ---------------------------------------------------------------
+    match /actions/{actionDocId} {
+      allow get: if isAuthorizedDoc(resource.data);
+      allow list: if isAuthorizedDoc(resource.data);
+      allow create: if isValidId(actionDocId)
+        && isWorkspaceLeader()
+        && isValidCareAction(request.resource.data)
+        && request.resource.data.authorizedEmails == workspaceData().authorizedEmails
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampCreate(request.resource.data);
+      allow update: if isWorkspaceLeader()
+        && isAuthorizedDoc(resource.data)
+        && isValidCareAction(request.resource.data)
+        && request.resource.data.memberNumber == resource.data.memberNumber
+        && request.resource.data.weekStartIso == resource.data.weekStartIso
+        && canLeaderWriteEmails(request.resource.data.authorizedEmails, resource.data.authorizedEmails)
+        && request.resource.data.updatedBy == authEmail()
+        && isValidTimestampUpdate(request.resource.data, resource.data);
+      allow delete: if isWorkspaceLeader() && isAuthorizedDoc(resource.data);
+    }
+
+    // ---------------------------------------------------------------
+    // Default Deny Catch-All
+    // ---------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

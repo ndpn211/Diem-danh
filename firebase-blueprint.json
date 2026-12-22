@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Shared workspace configuration and 10-leader allowlist for Phòng Nhóm Tân Phú.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Workspace display name" },
+        "adminEmail": { "type": "string", "description": "Immutable primary admin lowercase email" },
+        "authorizedEmails": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Up to 10 verified leader emails allowed to read and update data"
+        },
+        "seeded": { "type": "boolean", "description": "Whether initial 112 members and Dec 2026 attendance were seeded" },
+        "nextMemberNumber": { "type": "integer", "description": "Next sequential integer member number" },
+        "updatedBy": { "type": "string", "description": "Email of last editor" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "adminEmail", "authorizedEmails", "seeded", "nextMemberNumber", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Church group member profile with separated student/age category codes.",
+      "type": "object",
+      "properties": {
+        "memberNumber": { "type": "integer", "description": "Stable numeric identifier for sorting and Excel export" },
+        "lastName": { "type": "string" },
+        "firstName": { "type": "string" },
+        "searchNameNoAccent": { "type": "string" },
+        "newMember": { "type": "boolean" },
+        "groupNumber": { "type": "integer" },
+        "birthYear": { "type": "integer" },
+        "gender": { "type": "string" },
+        "category": { "type": "string" },
+        "note": { "type": "string" },
+        "baptismDate": { "type": "string" },
+        "occupation": { "type": "string" },
+        "authorizedEmails": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "memberNumber", "lastName", "firstName", "searchNameNoAccent", "newMember",
+        "groupNumber", "birthYear", "gender", "category", "note", "baptismDate",
+        "occupation", "authorizedEmails", "updatedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Weekly meeting attendance record across 7 meeting types for a single member.",
+      "type": "object",
+      "properties": {
+        "memberNumber": { "type": "integer" },
+        "year": { "type": "integer" },
+        "month": { "type": "integer" },
+        "weekOfMonth": { "type": "integer" },
+        "weekStartDate": { "type": "string" },
+        "weekEndDate": { "type": "string" },
+        "cauNguyen": { "type": "boolean" },
+        "diRaPAm": { "type": "boolean" },
+        "ncss": { "type": "boolean" },
+        "ndTGia": { "type": "boolean" },
+        "toNho": { "type": "boolean" },
+        "banChua": { "type": "boolean" },
+        "ntTri": { "type": "boolean" },
+        "authorizedEmails": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "memberNumber", "year", "month", "weekOfMonth", "weekStartDate", "weekEndDate",
+        "cauNguyen", "diRaPAm", "ncss", "ndTGia", "toNho", "banChua", "ntTri",
+        "authorizedEmails", "updatedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Monthly, default, or annual attendance and growth targets.",
+      "type": "object",
+      "properties": {
+        "scopeKey": { "type": "string", "description": "default, YYYY-MM, or year_YYYY" },
+        "totalMembers": { "type": "integer" },
+        "cauNguyen": { "type": "integer" },
+        "diRaPAm": { "type": "integer" },
+        "ndTGia": { "type": "integer" },
+        "toNho": { "type": "integer" },
+        "banChua": { "type": "integer" },
+        "ntTri": { "type": "integer" },
+        "ncss": { "type": "integer" },
+        "regularMembers": { "type": "integer" },
+        "baptisms": { "type": "integer" },
+        "authorizedEmails": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "scopeKey", "totalMembers", "cauNguyen", "diRaPAm", "ndTGia", "toNho",
+        "banChua", "ntTri", "ncss", "regularMembers", "baptisms",
+        "authorizedEmails", "updatedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "CareAction": {
+      "title": "CareAction",
+      "description": "Pastoral care follow-up record for the Execution (Thực hiện) tab.",
+      "type": "object",
+      "properties": {
+        "memberNumber": { "type": "integer" },
+        "weekStartIso": { "type": "string" },
+        "reason": { "type": "string" },
+        "method": { "type": "string" },
+        "assignee": { "type": "string" },
+        "done": { "type": "boolean" },
+        "completedAt": { "type": "string" },
+        "manual": { "type": "boolean" },
+        "authorizedEmails": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "memberNumber", "weekStartIso", "reason", "method", "assignee",
+        "done", "completedAt", "manual", "authorizedEmails", "updatedBy",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Single shared workspace document (tan_phu) storing up to 10 authorized leader emails."
+    },
+    "/members/{memberDocId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Member directory documents synced in realtime across authorized leaders."
+    },
+    "/attendance/{attendanceDocId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Weekly attendance documents per member synced in realtime."
+    },
+    "/goals/{goalDocId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "Monthly and yearly target documents synced in realtime."
+    },
+    "/actions/{actionDocId}": {
+      "schema": { "$ref": "#/entities/CareAction" },
+      "description": "Weekly follow-up and care tracking actions for absent members."
+    }
+  }
+}
